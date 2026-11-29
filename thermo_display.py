@@ -32,7 +32,7 @@ def mostrar(linhas):
     draw.rectangle((0, 0, oled.width, oled.height), outline=0, fill=0)
 
     # Desenha cada linha de texto, uma abaixo da outra
-    y = 0
+    y = 4  # margem no topo para o texto nao ficar cortado
     for linha in linhas:
         draw.text((0, y), linha, font=fonte, fill=255)
         y += 16
