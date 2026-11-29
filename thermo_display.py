@@ -1,23 +1,19 @@
 #Bibliotecas utilizadas
 import time
-import board
-import busio
-import adafruit_dht
+import Adafruit_DHT
 from PIL import Image, ImageDraw, ImageFont
-import adafruit_ssd1306
+from oled import SSD1306
 
 # Configuracoes do sensor DHT11 (pino de dados no GPIO 17)
-sensor = adafruit_dht.DHT11(board.D17)
+pin = 17
+sensor = Adafruit_DHT.DHT11
 
 # Configuracoes do display
 WIDTH = 128
 HEIGHT = 64
 
-#Configuracao do I2C
-i2c = busio.I2C(board.SCL, board.SDA)
-
-#Inicializacao do display OLED
-oled = adafruit_ssd1306.SSD1306_I2C(WIDTH, HEIGHT, i2c, addr=0x3C)
+#Inicializacao do display OLED (barramento I2C 1, endereco 0x3C)
+oled = SSD1306(WIDTH, HEIGHT, bus=1, addr=0x3C)
 
 # Limpar display
 oled.fill(0)
@@ -48,13 +44,7 @@ def mostrar(linhas):
 
 try:
     while True:
-        try:
-            temp = sensor.temperature
-            hum = sensor.humidity
-        except RuntimeError as erro:
-            # O DHT11 falha leituras com frequencia; e normal, so tentar de novo
-            print("erro na leitura:", erro)
-            temp, hum = None, None
+        hum, temp = Adafruit_DHT.read_retry(sensor, pin)
 
         if hum is not None and temp is not None:
             print(temp)
@@ -72,7 +62,6 @@ try:
 except KeyboardInterrupt:
     print("---STOP----")
 finally:
-    # Limpa o display e libera o sensor ao sair
+    # Limpa o display ao sair
     oled.fill(0)
     oled.show()
-    sensor.exit()
