@@ -26,7 +26,7 @@ if ! $APT_UPDATE; then
 fi
 
 echo "==> Instalando pacotes do sistema"
-sudo apt-get install -y python3-smbus python3-pil python3-pip python3-dev python3-setuptools build-essential i2c-tools
+sudo apt-get install -y python3-smbus python3-pil python3-pip python3-dev python3-setuptools build-essential i2c-tools fonts-dejavu-core
 
 echo "==> Instalando Adafruit_DHT"
 sudo python3 -m pip install Adafruit_DHT

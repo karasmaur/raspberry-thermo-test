@@ -23,8 +23,13 @@ oled.show()
 image = Image.new("1", (oled.width, oled.height))
 draw = ImageDraw.Draw(image)
 
-# Carrega a fonte padrao
-fonte = ImageFont.load_default()
+# Carrega uma fonte maior (DejaVu Sans); se nao existir, usa a fonte padrao
+TAMANHO_FONTE = 16
+try:
+    fonte = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", TAMANHO_FONTE)
+except IOError:
+    print("fonte DejaVu nao encontrada, usando a fonte padrao")
+    fonte = ImageFont.load_default()
 
 
 def mostrar(linhas):
@@ -32,10 +37,10 @@ def mostrar(linhas):
     draw.rectangle((0, 0, oled.width, oled.height), outline=0, fill=0)
 
     # Desenha cada linha de texto, uma abaixo da outra
-    y = 4  # margem no topo para o texto nao ficar cortado
+    y = 8  # margem no topo para o texto nao ficar cortado
     for linha in linhas:
         draw.text((0, y), linha, font=fonte, fill=255)
-        y += 16
+        y += 24  # espaco entre as linhas (fonte de 16 px + folga)
 
     # Mostra a imagem no display
     oled.image(image)
