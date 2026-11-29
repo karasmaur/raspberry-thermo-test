@@ -25,12 +25,24 @@ draw = ImageDraw.Draw(image)
 # Carrega a fonte padrao
 fonte = ImageFont.load_default()
 
-# Texto a ser exibido 
-texto = "AI DELICIA PAPAI"
 
-# Desenha o texto na imagem
-draw.text((0,0), texto, font=fonte, fill=255) 
+def mostrar(linhas):
+    # Apaga o conteudo anterior da imagem (retangulo preto na tela toda)
+    draw.rectangle((0, 0, oled.width, oled.height), outline=0, fill=0)
 
-# Mostra a imagem no display
-oled.image(image)
-oled.show()
+    # Desenha cada linha de texto, uma abaixo da outra
+    y = 0
+    for linha in linhas:
+        draw.text((0, y), linha, font=fonte, fill=255)
+        y += 16
+
+    # Mostra a imagem no display
+    oled.image(image)
+    oled.show()
+
+
+# Texto a ser exibido (teste do display)
+mostrar([
+    "AI DELICIA PAPAI",
+    "Display OK",
+])
