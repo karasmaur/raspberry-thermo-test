@@ -1,12 +1,32 @@
 #Bibliotecas utilizadas
+import signal
+import threading
 import time
 import Adafruit_DHT
+import RPi.GPIO as gpio
 from PIL import Image, ImageDraw, ImageFont
 from oled import SSD1306
 
 # Configuracoes do sensor DHT11 (pino de dados no GPIO 17)
 pin = 17
 sensor = Adafruit_DHT.DHT11
+
+# Configuracoes do buzzer (numeracao BCM: GPIO 13 = pino fisico 33)
+BUZZER_PIN = 13
+# False = buzzer ativo (apita so com energia); True = buzzer passivo (precisa de frequencia)
+BUZZER_PASSIVO = False
+TOM_PASSIVO_HZ = 2000   # tom usado se o buzzer for passivo
+DURACAO_BIP = 0.1       # duracao de cada bip, em segundos
+
+# Faixas de temperatura: (minimo, maximo, intervalo entre bips em segundos)
+# Abaixo de 20 C nao apita; a partir de 40 C apita sem parar
+FAIXAS = [
+    (20, 25, 2.0),
+    (25, 30, 1.0),
+    (30, 35, 0.5),
+    (35, 40, 0.2),
+]
+TEMP_CONTINUO = 40
 
 # Configuracoes do display
 WIDTH = 128
@@ -31,6 +51,55 @@ except IOError:
     print("fonte DejaVu nao encontrada, usando a fonte padrao")
     fonte = ImageFont.load_default()
 
+#Inicializacao do buzzer
+gpio.setmode(gpio.BCM)
+gpio.setwarnings(False)
+gpio.setup(BUZZER_PIN, gpio.OUT, initial=gpio.LOW)
+if BUZZER_PASSIVO:
+    pwm = gpio.PWM(BUZZER_PIN, TOM_PASSIVO_HZ)
+    pwm.start(0)
+
+
+def buzzer(ligado):
+    if BUZZER_PASSIVO:
+        pwm.ChangeDutyCycle(50 if ligado else 0)
+    else:
+        gpio.output(BUZZER_PIN, gpio.HIGH if ligado else gpio.LOW)
+
+
+def intervalo_para(temp):
+    # Retorna o intervalo entre bips para a temperatura,
+    # 0 para apito continuo, ou None para silencio
+    if temp >= TEMP_CONTINUO:
+        return 0
+    for minimo, maximo, intervalo in FAIXAS:
+        if minimo <= temp < maximo:
+            return intervalo
+    return None
+
+
+# Intervalo atual, atualizado pelo loop principal e lido pela thread do buzzer
+intervalo_atual = None
+parar = threading.Event()
+
+
+def loop_buzzer():
+    # Roda em paralelo para o ritmo dos bips nao depender da leitura do sensor
+    while not parar.is_set():
+        intervalo = intervalo_atual
+        if intervalo is None:
+            buzzer(False)
+            parar.wait(0.2)
+        elif intervalo == 0:
+            buzzer(True)
+            parar.wait(0.2)
+        else:
+            buzzer(True)
+            parar.wait(DURACAO_BIP)
+            buzzer(False)
+            parar.wait(intervalo)
+    buzzer(False)
+
 
 def mostrar(linhas):
     # Apaga o conteudo anterior da imagem (retangulo preto na tela toda)
@@ -47,6 +116,17 @@ def mostrar(linhas):
     oled.show()
 
 
+def ao_terminar(signum, frame):
+    # O systemd para o servico com SIGTERM; trata igual ao Ctrl+C
+    # para o buzzer nao ficar ligado
+    raise KeyboardInterrupt
+
+
+signal.signal(signal.SIGTERM, ao_terminar)
+
+thread_buzzer = threading.Thread(target=loop_buzzer, daemon=True)
+thread_buzzer.start()
+
 try:
     while True:
         hum, temp = Adafruit_DHT.read_retry(sensor, pin)
@@ -54,11 +134,13 @@ try:
         if hum is not None and temp is not None:
             print(temp)
             print(hum)
+            intervalo_atual = intervalo_para(temp)
             mostrar([
                 "Temp: {:.1f} C".format(temp),
                 "Umid: {:.1f} %".format(hum),
             ])
         else:
+            # Mantem o ritmo do buzzer da ultima leitura valida
             print("veio vazio, algum erro")
             mostrar(["Erro na leitura", "do sensor"])
 
@@ -67,6 +149,12 @@ try:
 except KeyboardInterrupt:
     print("---STOP----")
 finally:
-    # Limpa o display ao sair
+    # Desliga o buzzer, limpa o display e libera os pinos ao sair
+    parar.set()
+    thread_buzzer.join(timeout=1)
+    buzzer(False)
+    if BUZZER_PASSIVO:
+        pwm.stop()
+    gpio.cleanup(BUZZER_PIN)
     oled.fill(0)
     oled.show()
