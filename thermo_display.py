@@ -18,6 +18,10 @@ BUZZER_PASSIVO = False
 TOM_PASSIVO_HZ = 2000   # tom usado se o buzzer for passivo
 DURACAO_BIP = 0.1       # duracao de cada bip, em segundos
 
+# Botao que liga/desliga o buzzer (GPIO 26 = pino fisico 37)
+# Ligacao: um lado no GPIO 26, o outro no GND (usa o pull-up interno)
+BOTAO_PIN = 26
+
 # Faixas de temperatura: (minimo, maximo, intervalo entre bips em segundos)
 # Abaixo de 20 C nao apita; a partir de 40 C apita sem parar
 FAIXAS = [
@@ -82,12 +86,26 @@ def intervalo_para(temp):
 intervalo_atual = None
 parar = threading.Event()
 
+# Buzzer comeca ligado; o botao alterna entre ligado e desligado
+buzzer_ativo = True
+
+
+def botao_pressionado(canal):
+    global buzzer_ativo
+    buzzer_ativo = not buzzer_ativo
+    print("buzzer", "ligado" if buzzer_ativo else "desligado")
+
+
+#Inicializacao do botao (bouncetime evita contar um aperto varias vezes)
+gpio.setup(BOTAO_PIN, gpio.IN, pull_up_down=gpio.PUD_UP)
+gpio.add_event_detect(BOTAO_PIN, gpio.FALLING, callback=botao_pressionado, bouncetime=300)
+
 
 def loop_buzzer():
     # Roda em paralelo para o ritmo dos bips nao depender da leitura do sensor
     while not parar.is_set():
         intervalo = intervalo_atual
-        if intervalo is None:
+        if intervalo is None or not buzzer_ativo:
             buzzer(False)
             parar.wait(0.2)
         elif intervalo == 0:
@@ -155,6 +173,6 @@ finally:
     buzzer(False)
     if BUZZER_PASSIVO:
         pwm.stop()
-    gpio.cleanup(BUZZER_PIN)
+    gpio.cleanup([BUZZER_PIN, BOTAO_PIN])
     oled.fill(0)
     oled.show()
