@@ -7,6 +7,8 @@ pin = 17
 gpio.setmode(gpio.BCM)
 gpio.setup(pin, gpio.IN)
 
+
+
 sensor = Adafruit_DHT.DHT11
 
 try:
